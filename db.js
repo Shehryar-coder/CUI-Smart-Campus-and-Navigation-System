@@ -4,7 +4,7 @@ const path = require("node:path");
 const envFile = path.join(__dirname, ".env");
 const randomKey = () => require("node:crypto").randomBytes(32).toString("hex");
 // Sirf nayi installation par secret file banti hai; tests apne aarzi secrets khud dete hain.
-if (!fs.existsSync(envFile) && !process.env.SMARTCAMPUS_TEST) {
+if (!fs.existsSync(envFile) && !process.env.SMARTCAMPUS_TEST && !process.env.VERCEL) {
     fs.writeFileSync(
         envFile,
         "SECRET=" + randomKey() + "\nADMIN_PASSWORD=" + randomKey() + "\n", { mode: 0o600, flag: "wx" },
@@ -21,7 +21,10 @@ const { Sequelize, DataTypes: D } = require("sequelize"),
 const env = process.env;
 // Purana SQLite file name barqarar hai taa-ke backup database dobara istemal ho sake.
 const storage =
-    env.SQLITE_PATH || path.join(__dirname, "database", "smartcampus.db");
+    env.SQLITE_PATH ||
+    (process.env.VERCEL ?
+        path.join("/tmp", "smartcampus.db") :
+        path.join(__dirname, "database", "smartcampus.db"));
 fs.mkdirSync(path.dirname(storage), { recursive: true });
 // Foreign keys lazmi rakhein aur transaction shuru hote hi write lock hasil karein.
 const db = new Sequelize({
