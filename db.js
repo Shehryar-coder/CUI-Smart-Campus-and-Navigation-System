@@ -29,10 +29,9 @@ fs.mkdirSync(path.dirname(storage), { recursive: true });
 // Foreign keys lazmi rakhein aur transaction shuru hote hi write lock hasil karein.
 const db = new Sequelize({
     dialect: "sqlite",
+    dialectModule: require("sqlite3"),
     storage,
-    foreignKeys: true,
-    logging: false,
-    transactionType: "IMMEDIATE",
+    // ...baqi jo code pehle se likha hai usay waisa hi rehne dein
 });
 const tables = {};
 // Har table ke lazmi columns banayein aur zarurat par milay huay columns ko unique rakhein.
