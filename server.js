@@ -97,7 +97,7 @@ function session(r, u) {
 async function auth(q, r, next) {
     let payload;
     try {
-        payload = jwt.verify(q.headers.authorization ? .split(" ")[1], key);
+        payload = jwt.verify(q.headers.authorization && q.headers.authorization.split(" ")[1], key);
     } catch {
         fail("Sign in to continue.", 401);
     }
@@ -158,15 +158,13 @@ app.get("/api/data", async(q, r) => {
             async(n) =>
             (data[n] = await all(
                 n,
-                n === "reviews" ?
-                {
+                n === "reviews" ? {
                     where: { status: "published" },
                     attributes: ["id", "offering", "scores", "comment"],
                     order: [
                         ["id", "DESC"]
                     ],
-                } :
-                {},
+                } : {},
             )),
         ),
     );
@@ -230,7 +228,7 @@ app.post("/api/admin/:name", async(q, r) => {
         // Mojooda admin ko ghalti se delete ya apna role kam karne se rokein.
         if (
             n === "users" &&
-            current ? .id === q.user.id &&
+            (current && current.id) === q.user.id &&
             (action === "delete" || row.role !== "admin")
         )
             fail("Keep your administrator access.");
@@ -273,12 +271,9 @@ app.use((e, q, r, next) => {
     if (!duplicate && !e.publicStatus && !e.issues) console.error(e.message);
     r.status(e.publicStatus || 400).json({
         error: e.publicStatus ?
-            e.message :
-            duplicate ?
-            "Already exists. Only one review per course, teacher and semester is allowed." :
-            e.issues ?
-            e.issues[0].path.join(".") + " — " + e.issues[0].message :
-            "Check your values and linked records.",
+            e.message : duplicate ?
+            "Already exists. Only one review per course, teacher and semester is allowed." : e.issues ?
+            e.issues[0].path.join(".") + " — " + e.issues[0].message : "Check your values and linked records.",
     });
 });
 const ready = init();
@@ -286,12 +281,12 @@ if (!process.env.VERCEL) {
     ready.then(() => {
         const server = app.listen(
             // Schema aur seed transaction tayyar hone ke baad server sunna shuru kare; tests random port lete hain.
-            Number(process.env.PORT ? ? 3000),
+            Number(process.env.PORT || 3000),
             "127.0.0.1",
             () => {
                 const port = server.address().port;
                 console.log("CUIsmartCampus ready at http://localhost:" + port);
-                process.send ? .({ port });
+                if (process.send) process.send({ port });
             },
         );
     });
