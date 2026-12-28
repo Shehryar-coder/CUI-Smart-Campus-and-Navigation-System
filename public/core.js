@@ -3,7 +3,7 @@ export const $ = (s, root = document) => root.querySelector(s);
 export const page = $("#page"),
     modal = $("#modal");
 export function esc(value) {
-    return String(value ? ? "").replace(
+    return String(value || "").replace(
         /[&<>"']/g,
         (c) =>
         ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
