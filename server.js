@@ -1,4 +1,3 @@
-// Yeh CUIsmartCampus ka HTTP entry point hai; db load karne se local settings bhi tayyar hoti hain.
 const { db, tables: T, init } = require("./db"),
     express = require("express"),
     path = require("path"),
@@ -6,27 +5,27 @@ const { db, tables: T, init } = require("./db"),
     jwt = require("jsonwebtoken"),
     bcrypt = require("bcrypt"), { z } = require("zod"),
     route = require("./route");
-// Secret key na ho ya bohat chhoti ho to login token sign na karein.
+
 const key = process.env.SECRET;
 if (!key || key.length < 32) throw Error("Set SECRET");
-// Helmet browser ki hifazat barhata hai; doosre origin ki request sirf configured origin se qabool hoti hai.
+
 app.use(
     require("helmet")(),
     require("cors")({ origin: process.env.ORIGIN || false }),
     express.json({ limit: "16kb" }),
 );
-// Har client IP ko har endpoint par das minute mein muqarrar requests ki ijazat milti hai.
+
 const limit = (limit) =>
     require("express-rate-limit").rateLimit({
         windowMs: 600000,
         limit,
         message: { error: "Please try again later." },
     });
-// Browser ko sirf wohi error paigham bhejein jinhein public dikhana manzoor hai.
+
 const fail = (message, status = 400) => {
     throw Object.assign(Error(message), { publicStatus: status });
 };
-// Email ko lowercase karein aur password ko bcrypt ki 72-byte had ke andar rakhein.
+
 const str = z.string().trim().min(1).max(240),
     id = z.number().int().positive(),
     email = str.email().toLowerCase(),
@@ -35,7 +34,7 @@ const str = z.string().trim().min(1).max(240),
     .min(8)
     .refine((p) => Buffer.byteLength(p) <= 72);
 const account = z.object({ email, password, name: str.max(70) });
-// Har resource ke likhne layak columns allowlist karein; Zod ghair-maaruf fields hata deta hai.
+
 const schemas = {
     departments: { name: str },
     teachers: {
@@ -82,7 +81,7 @@ const schemas = {
     },
     users: { name: str, email, password, role: z.enum(["admin", "student"]) },
 };
-// Mehfooz account fields bhejein aur token mein sirf account ID aur session version sign karein.
+
 function session(r, u) {
     const { id, name, email, role, version } = u;
     r.json({
@@ -93,11 +92,13 @@ function session(r, u) {
         token: jwt.sign({ id, version }, key, { expiresIn: "8h" }),
     });
 }
-// Token ki signature aur muddat jaanchein, phir taza user parh kar role ki tabdeeli foran lagu karein.
+
 async function auth(q, r, next) {
     let payload;
     try {
-        payload = jwt.verify(q.headers.authorization && q.headers.authorization.split(" ")[1], key);
+        const authHeader = q.headers.authorization;
+        const token = authHeader ? authHeader.split(" ")[1] : null;
+        payload = jwt.verify(token, key);
     } catch {
         fail("Sign in to continue.", 401);
     }
@@ -106,7 +107,13 @@ async function auth(q, r, next) {
         fail("Session expired.", 401);
     next();
 }
-// Registration hamesha student banati hai; signup form se bheja gaya role qabool na karein.
+
+const ready = init();
+app.use("/api", async(q, r, next) => {
+    await ready;
+    next();
+});
+
 app.post("/api/register", limit(10), async(q, r) => {
     const u = account.parse(q.body);
     session(
@@ -119,7 +126,7 @@ app.post("/api/register", limit(10), async(q, r) => {
         }),
     );
 });
-// Email na milne aur password ghalat hone dono surat mein aik hi error dein.
+
 app.post("/api/login", limit(20), async(q, r) => {
     const d = account.omit({ name: true }).parse(q.body),
         u = await T.users.findOne({ where: { email: d.email } });
@@ -127,7 +134,7 @@ app.post("/api/login", limit(20), async(q, r) => {
         fail("Incorrect email or password.", 401);
     session(r, u);
 });
-// Account update ke liye mojooda password lein aur version barha kar purane tokens radd karein.
+
 app.put("/api/account", limit(15), auth, async(q, r) => {
     const u = q.user,
         d = account.partial({ password: true }).parse(q.body);
@@ -137,10 +144,10 @@ app.put("/api/account", limit(15), auth, async(q, r) => {
     await u.update({...d, version: u.version + 1 });
     session(r, u);
 });
-// Model records ko plain data banayein taa-ke SQLite arrays aur boolean apni types rakhein.
+
 const all = (name, opts = {}) =>
     T[name].findAll(opts).then((rows) => rows.map((row) => row.toJSON()));
-// Public catalog se accounts chhupayein; reviews mein sirf published aur anonymous fields bhejein.
+
 app.get("/api/data", async(q, r) => {
     const data = {};
     await Promise.all(
@@ -158,20 +165,21 @@ app.get("/api/data", async(q, r) => {
             async(n) =>
             (data[n] = await all(
                 n,
-                n === "reviews" ? {
+                n === "reviews" ?
+                {
                     where: { status: "published" },
                     attributes: ["id", "offering", "scores", "comment"],
                     order: [
                         ["id", "DESC"]
                     ],
-                } : {},
+                } :
+                {},
             )),
         ),
     );
-    // Buildings ke naqshay static hain; tabdeel hone wale route nodes aur edges SQLite se aate hain.
     r.json({...data, build: require("./seed.json").build });
 });
-// Review ko login shuda student se jorein; unique index aik hi offering par duplicate rokta hai.
+
 app.post("/api/reviews", limit(25), auth, async(q, r) => {
     if (q.user.role !== "student") fail("Student account required.", 403);
     const d = z
@@ -180,7 +188,7 @@ app.post("/api/reviews", limit(25), auth, async(q, r) => {
     await T.reviews.create(d);
     r.json(true);
 });
-// Dono location IDs jaanch kar taza graph istemal karein, jis mein admin ki tabdeeliyan bhi shamil hain.
+
 app.get("/api/route", async(q, r) => {
     const result = route(
         await all("locations"),
@@ -195,11 +203,11 @@ app.get("/api/route", async(q, r) => {
         );
     r.json(result);
 });
-// Is prefix ke har route par login aur administrator role dono check hote hain.
+
 app.use("/api/admin", limit(200), auth, (q, r, next) =>
     q.user.role === "admin" ? next() : fail("Administrator required.", 403),
 );
-// Form ke editable fields bhejein magar saved password aur version wapas na dein.
+
 app.get("/api/admin/:name", async(q, r) => {
     const n = q.params.name;
     if (!Object.hasOwn(schemas, n)) fail("Unknown table");
@@ -211,11 +219,10 @@ app.get("/api/admin/:name", async(q, r) => {
         ),
     });
 });
-// Darkhwast ki resource ko sirf pehle se maloom schemas ke khilaf qabool karein.
+
 app.post("/api/admin/:name", async(q, r) => {
     const n = q.params.name,
         { action, row } = q.body;
-    // Aik transaction mein kaam karein taa-ke validation ya constraint error par sari tabdeeli wapas ho.
     if (!Object.hasOwn(schemas, n)) fail("Unknown table");
     await db.transaction(async(transaction) => {
         const opts = { transaction },
@@ -225,30 +232,26 @@ app.post("/api/admin/:name", async(q, r) => {
             null :
             await model.findByPk(id.parse(row.id), { transaction, lock: true });
         if (action !== "create" && !current) fail("Record missing");
-        // Mojooda admin ko ghalti se delete ya apna role kam karne se rokein.
         if (
             n === "users" &&
-            (current && current.id) === q.user.id &&
+            current &&
+            current.id === q.user.id &&
             (action === "delete" || row.role !== "admin")
         )
             fail("Keep your administrator access.");
         if (action === "delete") {
-            // User delete se pehle uske reviews mitayein taa-ke purane SQLite schemas mein foreign key na toote.
             if (n === "users")
                 await T.reviews.destroy({ where: { student: current.id }, ...opts });
             return current.destroy(opts);
         }
         let schema = z.object(schemas[n]);
-        // Doosre fields update karte waqt purana password hash waisa hi rakhein.
         if (n === "users" && current) schema = schema.partial({ password: true });
         const d = schema.parse(row);
         if (n === "users") {
-            // Naya password diya ho to uska hash save karein aur admin update par purane tokens radd karein.
             if (d.password) d.password = await bcrypt.hash(d.password, 12);
             d.version = current ? current.version + 1 : 0;
         }
         if (
-            // Ghalat admission weights aur aik hi location se shuru-khatam hone wale walkway ko reject karein.
             n === "programs" &&
             Math.abs(d.school + d.college + d.test - 100) > 0.00001
         )
@@ -259,28 +262,30 @@ app.post("/api/admin/:name", async(q, r) => {
     });
     r.json(true);
 });
-// Browser files serve karein, jabke private database aur environment settings alag rehte hain.
+
 const publicDir = path.join(__dirname, "public");
 app.use(express.static(publicDir));
 app.get("/", (q, r) => {
     r.sendFile(path.join(publicDir, "index.html"));
 });
-// Constraint aur ghalat input errors ko user ke liye paigham banayein, SQL ki tafseel zahir na karein.
+
 app.use((e, q, r, next) => {
     const duplicate = e.name === "SequelizeUniqueConstraintError";
     if (!duplicate && !e.publicStatus && !e.issues) console.error(e.message);
     r.status(e.publicStatus || 400).json({
         error: e.publicStatus ?
-            e.message : duplicate ?
-            "Already exists. Only one review per course, teacher and semester is allowed." : e.issues ?
-            e.issues[0].path.join(".") + " — " + e.issues[0].message : "Check your values and linked records.",
+            e.message :
+            duplicate ?
+            "Already exists. Only one review per course, teacher and semester is allowed." :
+            e.issues ?
+            e.issues[0].path.join(".") + " — " + e.issues[0].message :
+            "Check your values and linked records.",
     });
 });
-const ready = init();
+
 if (!process.env.VERCEL) {
     ready.then(() => {
         const server = app.listen(
-            // Schema aur seed transaction tayyar hone ke baad server sunna shuru kare; tests random port lete hain.
             Number(process.env.PORT || 3000),
             "127.0.0.1",
             () => {
@@ -291,4 +296,5 @@ if (!process.env.VERCEL) {
         );
     });
 }
+
 module.exports = app;
