@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <!-- The browser loads native modules directly. All fonts and artwork are local. -->
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>CUIsmartCampus</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+</head>
+
+<body>
+    <!-- Keep navigation mounted while the hash router replaces the page below it. -->
+    <header>
+        <div class="wrap row">
+            <a class="brand" href="#/" aria-label="CUIsmartCampus"><svg
+            viewBox="0 0 44 40"
+            width="40"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M2 14 22 4l20 10-20 10zM10 18v10q12 10 24 0V18M41 15v15"
+            /></svg
+          ><span>CUI<b>smart</b>Campus</span></a
+        >
+        <nav id="nav"></nav>
+        <button id="account">Log in</button
+        ><button
+          class="outline"
+          id="menu"
+          aria-expanded="false"
+          aria-controls="nav"
+          aria-label="Menu"
+        >
+          ☰
+        </button>
+      </div>
+    </header>
+    <main id="page" class="wrap">Loading campus…</main>
+    <footer class="wrap row">
+      <b>CUIsmartCampus</b><span>COMSATS Islamabad · Student project</span>
+    </footer>
+    <!-- Native modal handles focus trapping, keyboard escape and backdrop. -->
+    <dialog id="modal"></dialog>
+    <div role="status" id="notice" hidden></div>
+  </body>
+</html>
